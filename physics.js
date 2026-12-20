@@ -23,7 +23,7 @@ export class ArmLocomotion {
     for(const side of ["left","right"]) {
       const input=desired[side]||{x:0,y:0,z:0};
       const local=new CANNON.Vec3(input.x,input.y,input.z);
-      const target=right.scale(local.x).vadd(new CANNON.Vec3(0,local.y,0)).vadd(forward.scale(-local.z));
+      const target=right.clone().scale(local.x).vadd(new CANNON.Vec3(0,local.y,0)).vadd(forward.clone().scale(-local.z));
       const next=this.body.position.vadd(target);
       next.y+=.8;
       const from=this.previous[side], to=next;
