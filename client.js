@@ -29,9 +29,30 @@ function init3D(){
   if(renderer)return;
   scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc7d7);scene.fog=new THREE.Fog(0x9bc7d7,25,85);
   camera=new THREE.PerspectiveCamera(78,innerWidth/innerHeight,.1,150);camera.position.set(0,2,0);
-  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,Number($("quality").value)));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;document.body.appendChild(renderer.domElement);renderer.domElement.style.position="fixed";renderer.domElement.style.inset="0";renderer.domElement.style.zIndex="0";
-  scene.add(new THREE.HemisphereLight(0xdff6ff,0x405044,2));const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(10,20,8);sun.castShadow=true;scene.add(sun);
-  physics=new ArmLocomotion();buildMap(state?.map||"forest");clock=new THREE.Clock();
+  try {
+   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+   renderer.setPixelRatio(Math.min(devicePixelRatio,Number($("quality").value)));
+   renderer.setSize(innerWidth,innerHeight);
+   renderer.setClearColor(0x9bc7d7,1);
+   renderer.shadowMap.enabled=true;
+   renderer.domElement.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0;";
+   document.body.appendChild(renderer.domElement);
+  } catch(err) {
+   console.error("GILLATI WebGL:",err);
+   $("status").textContent="ERRO 3D: WebGL não disponível. Atualiza o Chrome ou ativa a aceleração gráfica.";
+   toast("Não foi possível iniciar o WebGL neste navegador.");
+   return;
+  }
+  scene.add(new THREE.HemisphereLight(0xdff6ff,0x405044,2));
+  const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(10,20,8);sun.castShadow=true;scene.add(sun);
+  try { physics=new ArmLocomotion(); }
+  catch(err) {
+   console.error("GILLATI physics:",err);
+   $("status").textContent="Física avançada indisponível — modo de segurança ativo.";
+   let pos=new THREE.Vector3(0,2,0);
+   physics={clearMap(){},addMapBox(){},step(dt,input,angle){const speed=5*Math.min(dt,.05);pos.x+=(input.left.x+input.right.x)*speed;pos.z+=(input.left.z+input.right.z)*speed;pos.y=Math.max(1.1,pos.y+(input.left.y+input.right.y)*speed*.5);const f=new THREE.Vector3(-Math.sin(angle),0,-Math.cos(angle));const hands={left:{x:pos.x-.5+f.x*.6,y:pos.y+.15,z:pos.z-.4+f.z*.6},right:{x:pos.x+.5+f.x*.6,y:pos.y+.15,z:pos.z-.4+f.z*.6}};return {pos,velocity:new THREE.Vector3(),hands};}};
+  }
+  buildMap(state?.map||"forest");clock=new THREE.Clock();
   bodyMesh=new THREE.Mesh(new THREE.BoxGeometry(.8,.9,.5),new THREE.MeshStandardMaterial({color:profile.color}));bodyMesh.castShadow=true;scene.add(bodyMesh);
   for(const side of ["left","right"]){const mesh=new THREE.Mesh(new THREE.BoxGeometry(.18,.18,.85),new THREE.MeshStandardMaterial({color:profile.color}));mesh.castShadow=true;scene.add(mesh);arms[side]=mesh;}
   renderer.domElement.addEventListener("click",()=>{if(!matchMedia("(pointer:coarse)").matches)renderer.domElement.requestPointerLock();});
