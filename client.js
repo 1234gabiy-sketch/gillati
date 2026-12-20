@@ -3,7 +3,7 @@ import { ArmLocomotion } from "./physics.js";
 const $=id=>document.getElementById(id);
 const socket=io({transports:["websocket","polling"]});
 const profile={name:localStorage.gillatiName||"Player",color:localStorage.gillatiColor||"#38bdf8",hat:localStorage.gillatiHat||"none",shirt:localStorage.gillatiShirt||"plain"};
-let roomCode="",state=null,scene,camera,renderer,physics,clock,bodyMesh,arms={},remote=new Map(),mapGroup=null,activeMap="",yaw=0,pitch=0,locked=false,grab=false,pullStart=0,move={left:{x:0,y:0,z:0},right:{x:0,y:0,z:0}},touchLook=null,lastSend=0;
+let roomCode="",state=null,scene,camera,renderer,physics,clock,bodyMesh,arms={},remote=new Map(),mapGroup=null,activeMap="",yaw=0,pitch=0,locked=false,grab=false,pullStart=0,move={left:{x:0,y:0,z:0},right:{x:0,y:0,z:0}},stickMove={left:{x:0,z:0},right:{x:0,z:0}},touchLook=null,lastSend=0;
 const keys=new Set();
 function show(section){["login","mainMenu","skinMenu","settingsMenu"].forEach(x=>$(x).classList.toggle("hidden",x!==section));}
 $("name").value=profile.name;
@@ -53,14 +53,18 @@ function buildMap(type){
  else{for(let i=0;i<18;i++)block((i%6-2.5)*7,1.3,Math.floor(i/6)*-9,3,2.6,3,i%2?0x00b8a9:0x673bd4);for(let i=0;i<4;i++)block(-18+i*12,2,15,2,4,2,0xff3ea5);}
 }function setupSticks(){
  if(!window.nipplejs)return;
- for(const [side,id] of [["left","stickL"],["right","stickR"]]){const manager=nipplejs.create({zone:$(id),mode:"static",position:{left:"50%",top:"50%"},color:"#baf6ff",size:105});manager.on("move",(e,d)=>{move[side].x=d.vector.x;move[side].z=-d.vector.y;});manager.on("end",()=>{move[side].x=0;move[side].z=0;});}
+ for(const [side,id] of [["left","stickL"],["right","stickR"]]){const manager=nipplejs.create({zone:$(id),mode:"static",position:{left:"50%",top:"50%"},color:"#baf6ff",size:105});manager.on("move",(e,d)=>{stickMove[side].x=d.vector.x;stickMove[side].z=-d.vector.y;});manager.on("end",()=>{stickMove[side].x=0;stickMove[side].z=0;});}
 }
 function syncPlayers(list){const ids=new Set(list.map(p=>p.id));for(const [id,obj] of remote)if(!ids.has(id)){scene.remove(obj.mesh);remote.delete(id);}list.forEach(p=>{if(p.id===socket.id)return;updateRemote(p);});}
 function updateRemote(p){if(!scene)return;let o=remote.get(p.id);if(!o){const mesh=new THREE.Mesh(new THREE.BoxGeometry(.8,.9,.5),new THREE.MeshStandardMaterial({color:p.color||"#38bdf8"}));scene.add(mesh);o={mesh};remote.set(p.id,o);}o.mesh.position.set(p.pos.x,p.pos.y,p.pos.z);o.mesh.rotation.y=p.rot||0;o.mesh.material.color.set(p.alive===false?0x555555:p.color||"#38bdf8");}
 function animate(){requestAnimationFrame(animate);if(!renderer)return;const dt=clock.getDelta();if(state?.phase==="voting")$("countdown").textContent=Math.max(0,Math.ceil((state.voteEnds-Date.now())/1000))+"s";
  const key=(...codes)=>codes.some(c=>keys.has(c));
- move.left.x=(key("KeyD")?1:0)-(key("KeyA")?1:0);move.left.z=(key("KeyS")?1:0)-(key("KeyW")?1:0);move.left.y=key("KeyQ","ShiftLeft")?1:key("KeyE")?-1:0;
- move.right.x=(key("ArrowRight")?1:0)-(key("ArrowLeft")?1:0);move.right.z=(key("ArrowDown")?1:0)-(key("ArrowUp")?1:0);move.right.y=key("ControlLeft","Enter")?1:key("ControlRight")?-1:0;
+ move.left.x=Math.max(-1,Math.min(1,(key("KeyD")?1:0)-(key("KeyA")?1:0)+stickMove.left.x));
+ move.left.z=Math.max(-1,Math.min(1,(key("KeyS")?1:0)-(key("KeyW")?1:0)+stickMove.left.z));
+ if(key("KeyQ","ShiftLeft"))move.left.y=1;else if(key("KeyE"))move.left.y=-1;else if(!matchMedia("(pointer:coarse)").matches)move.left.y=0;
+ move.right.x=Math.max(-1,Math.min(1,(key("ArrowRight")?1:0)-(key("ArrowLeft")?1:0)+stickMove.right.x));
+ move.right.z=Math.max(-1,Math.min(1,(key("ArrowDown")?1:0)-(key("ArrowUp")?1:0)+stickMove.right.z));
+ if(key("ControlLeft","Enter"))move.right.y=1;else if(key("ControlRight"))move.right.y=-1;else if(!matchMedia("(pointer:coarse)").matches)move.right.y=0;
  if(physics){const result=physics.step(dt,move,yaw);const p=result.pos;camera.position.set(p.x,p.y+.35,p.z);camera.rotation.order="YXZ";camera.rotation.set(pitch,yaw,0);
  bodyMesh.position.set(p.x,p.y-.35,p.z);bodyMesh.rotation.y=yaw;
  for(const side of ["left","right"]){const hand=result.hands[side];const pos=new THREE.Vector3(hand.x,hand.y,hand.z);arms[side].position.lerp(pos,.65);arms[side].lookAt(camera.position);arms[side].scale.z=.8;}
