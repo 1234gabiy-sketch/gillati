@@ -7,7 +7,7 @@ export class ArmLocomotion {
   this.world.allowSleep=false;
   this.body=new CANNON.Body({mass:1,shape:new CANNON.Sphere(.42),position:new CANNON.Vec3(0,2,0),linearDamping:.08,angularDamping:1,fixedRotation:true});
   this.world.addBody(this.body);this.mapBodies=[];
-  this.hands={left:new CANNON.Vec3(-.5,2.7,-.4),right:new CANNON.Vec3(.5,2.7,-.4)};
+  this.hands={left:new CANNON.Vec3(-.5,2.15,-.4),right:new CANNON.Vec3(.5,2.15,-.4)};
   this.world.addBody(new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(35,.5,35)),position:new CANNON.Vec3(0,-.5,0)}));
   for(const [x,z,sx,sz] of [[0,-35,35,.5],[0,35,35,.5],[-35,0,.5,35],[35,0,.5,35]])this.world.addBody(new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(sx,5,sz)),position:new CANNON.Vec3(x,4.5,z)}));
  }
@@ -17,7 +17,7 @@ export class ArmLocomotion {
   const f=new CANNON.Vec3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new CANNON.Vec3(Math.cos(yaw),0,-Math.sin(yaw));
   for(const side of ["left","right"]){
    const i=desired[side]||{x:0,y:0,z:0},hx=r.x*i.x+f.x*(-i.z),hz=r.z*i.x+f.z*(-i.z),len=Math.hypot(hx,hz),k=len>1?1/len:1;
-   const next=this.body.position.vadd(new CANNON.Vec3(hx*k*.95,.72+clamp(i.y,-1,1)*.65,hz*k*.95)),from=this.hands[side],delta=next.vsub(from),hit=new CANNON.RaycastResult();
+   const next=this.body.position.vadd(new CANNON.Vec3(hx*k*.95,.15+clamp(i.y,-1,1)*1.45,hz*k*.95)),from=this.hands[side],delta=next.vsub(from),hit=new CANNON.RaycastResult();
    if(delta.length()>.025&&this.world.raycastClosest(from,next,{skipBackfaces:true},hit)){
     this.body.velocity.vadd(delta.scale(-Math.min(15,delta.length()*10)),this.body.velocity);
     this.hands[side].copy(hit.hitPointWorld).vadd(hit.hitNormal.scale(.06),this.hands[side]);
