@@ -13,7 +13,7 @@ $("join").onclick=()=>socket.emit("room:join",{code:$("roomCode").value,profile}
 $("browse").onclick=()=>socket.emit("rooms:list");
 socket.on("rooms:list",list=>{$("roomList").innerHTML="<h3>Salas públicas</h3>"+(list.map(r=>'<button data-code="'+r.code+'">'+r.code+" · "+r.count+"/10</button>").join(" ")||"Nenhuma sala aberta.");$("roomList").querySelectorAll("button").forEach(b=>b.onclick=()=>socket.emit("room:join",{code:b.dataset.code,profile},r=>r.ok?enter(r.code):toast(r.error)));});
 $("customize").onclick=()=>{show("skinMenu");$("color").value=profile.color;$("hat").value=profile.hat;$("shirt").value=profile.shirt;};
-$("skinBack").onclick=()=>{Object.assign(profile,{color:$("color").value,hat:$("hat").value,shirt:$("shirt").value});["color","hat","shirt"].forEach(k=>localStorage.gillati+k);localStorage.gillatiColor=profile.color;localStorage.gillatiHat=profile.hat;localStorage.gillatiShirt=profile.shirt;show("mainMenu");};
+$("skinBack").onclick=()=>{Object.assign(profile,{color:$("color").value,hat:$("hat").value,shirt:$("shirt").value});localStorage.gillatiColor=profile.color;localStorage.gillatiHat=profile.hat;localStorage.gillatiShirt=profile.shirt;show("mainMenu");};
 $("settings").onclick=()=>show("settingsMenu");$("settingsBack").onclick=()=>show("mainMenu");
 function enter(code){roomCode=code;$("menu").classList.add("hidden");$("hud").classList.remove("hidden");$("roombar").firstElementChild.textContent="Código: "+code;init3D();socket.emit("profile:update",profile);toast("Entraste na sala "+code);}
 $("copyCode").onclick=()=>navigator.clipboard?.writeText(roomCode);
