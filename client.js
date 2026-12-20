@@ -20,7 +20,7 @@ $("copyCode").onclick=()=>navigator.clipboard?.writeText(roomCode);
 $("leave").onclick=()=>{socket.emit("room:leave");location.reload();};
 $("voteBtn").onclick=()=>socket.emit("vote:cast",{map:$("voteMap").value,mode:$("voteMode").value});
 $("grab").onpointerdown=()=>{grab=true;pullStart=performance.now();};$("grab").onpointerup=()=>grab=false;
-$("upL").onclick=()=>move.left.y=move.left.y>.5?0:1;$("upR").onclick=()=>move.right.y=move.right.y>.5?0:1;
+$("upL").onclick=()=>move.left.y=move.left.y<-.5?0:-1;$("upR").onclick=()=>move.right.y=move.right.y<-.5?0:-1;
 socket.on("room:state",s=>{state=s;$("status").textContent=s.players.length+" jogadores · "+s.phase.toUpperCase()+" · "+(s.map||"lobby");if(s.phase==="voting"){$("vote").classList.remove("hidden");}else $("vote").classList.add("hidden");if(s.phase==="playing"&&s.map!==activeMap)buildMap(s.map);if(s.phase==="playing"){$("status").textContent=s.players.length+" jogadores · "+(s.mode==="infection"?"INFEÇÃO":s.mode.toUpperCase())+" · "+(s.map==="neon"?"ARENA NEON":"FLORESTA");}syncPlayers(s.players);});
 socket.on("player:moved",p=>updateRemote(p));
 socket.on("tag:result",e=>toast(e.by+" apanhou alguém!"));
@@ -60,7 +60,7 @@ function updateRemote(p){if(!scene)return;let o=remote.get(p.id);if(!o){const me
 function animate(){requestAnimationFrame(animate);if(!renderer)return;const dt=clock.getDelta();if(state?.phase==="voting")$("countdown").textContent=Math.max(0,Math.ceil((state.voteEnds-Date.now())/1000))+"s";
  const key=(...codes)=>codes.some(c=>keys.has(c));
  move.left.x=(key("KeyD")?1:0)-(key("KeyA")?1:0);move.left.z=(key("KeyS")?1:0)-(key("KeyW")?1:0);move.left.y=key("KeyQ","ShiftLeft")?1:key("KeyE")?-1:0;
- move.right.x=(key("ArrowRight")?1:0)-(key("ArrowLeft")?1:0);move.right.z=(key("ArrowDown")?1:0)-(key("ArrowUp")?1:0);move.right.y=key("ControlLeft","Enter")?1:0;
+ move.right.x=(key("ArrowRight")?1:0)-(key("ArrowLeft")?1:0);move.right.z=(key("ArrowDown")?1:0)-(key("ArrowUp")?1:0);move.right.y=key("ControlLeft","Enter")?1:key("ControlRight")?-1:0;
  if(physics){const result=physics.step(dt,move,yaw);const p=result.pos;camera.position.set(p.x,p.y+.35,p.z);camera.rotation.order="YXZ";camera.rotation.set(pitch,yaw,0);
  bodyMesh.position.set(p.x,p.y-.35,p.z);bodyMesh.rotation.y=yaw;
  for(const side of ["left","right"]){const hand=result.hands[side];const pos=new THREE.Vector3(hand.x,hand.y,hand.z);arms[side].position.lerp(pos,.65);arms[side].lookAt(camera.position);arms[side].scale.z=.8;}
