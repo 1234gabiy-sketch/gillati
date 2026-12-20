@@ -28,7 +28,7 @@ function roomState(r) {
 function broadcast(r) { io.to(r.code).emit("room:state", roomState(r)); }
 function createRoom() {
   let id; do { id = code(); } while (rooms.has(id));
-  const r = { code:id, players:new Map(), phase:"lobby", votes:{map:{},mode:{}}, voteEnds:0, map:"forest", mode:"one", round:0, timer:null };
+  const r = { code:id, players:new Map(), phase:"lobby", votes:{map:{},mode:{}}, voted:new Set(), voteEnds:0, map:"forest", mode:"one", round:0, timer:null };
   rooms.set(id,r); return r;
 }
 function leave(socket) {
@@ -43,7 +43,7 @@ function leave(socket) {
 }
 function startVote(r) {
   if (r.players.size < 2 || r.phase !== "lobby") return;
-  r.phase="voting"; r.votes={map:{},mode:{}}; r.voteEnds=Date.now()+15000; broadcast(r);
+  r.phase="voting"; r.votes={map:{},mode:{}}; r.voted=new Set(); r.voteEnds=Date.now()+15000; broadcast(r);
   clearTimeout(r.timer); r.timer=setTimeout(() => finishVote(r),15000);
 }
 function finishVote(r) {
@@ -86,7 +86,7 @@ io.on("connection", socket => {
   });
   socket.on("vote:cast", ({map,mode}={}) => {
     const p=players.get(socket.id); if(!p) return;
-    const r=rooms.get(p.room); if(!r || r.phase!=="voting" || Date.now()>r.voteEnds) return;
+    const r=rooms.get(p.room); if(!r || r.phase!=="voting" || Date.now()>r.voteEnds || r.voted.has(p.id)) return;\n    r.voted.add(p.id);
     if(MAPS.includes(map)) r.votes.map[map]=(r.votes.map[map]||0)+1;
     if(MODES.includes(mode)) r.votes.mode[mode]=(r.votes.mode[mode]||0)+1;
     broadcast(r);
@@ -94,7 +94,7 @@ io.on("connection", socket => {
   socket.on("tag:attempt", ({targetId,hand,grab,pull,weapon}={}) => {
     const p=players.get(socket.id), target=players.get(targetId); if(!p||!target||!grab) return;
     const r=rooms.get(p.room); if(!r || target.room!==p.room || r.phase!=="playing" || !p.alive || !target.alive) return;
-    if(!["killer","hunter","infected"].includes(p.role) || target.role==="target" && p.role==="hunter" || p.role==="runner" || p.role==="target") return;
+    if (r.mode==="hunt") { if (p.role!=="hunter" || target.role!=="target") return; }\n    else if (r.mode==="infection") { if (p.role!=="infected" || target.role==="infected") return; }\n    else { if (p.role!=="killer" || target.role!=="runner") return; }
     const a=p.hands?.[hand], b=target.pos; if(!a||!b) return;
     const d=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
     if(d>1.65) return;
@@ -103,7 +103,7 @@ io.on("connection", socket => {
     else { target.alive=false; target.role="out"; }
     io.to(r.code).emit("tag:result",{targetId:target.id,by:p.name,mode:r.mode});
     const alive=[...r.players.values()].filter(x=>x.alive);
-    if(r.mode==="infection" && !alive.some(x=>x.role!=="infected") || r.mode!=="infection" && alive.length<=1) {
+    const huntersAlive=alive.some(x=>x.role==="hunter");\n    const targetAlive=alive.some(x=>x.role==="target");\n    const killersAlive=alive.some(x=>x.role==="killer");\n    const runnersAlive=alive.some(x=>x.role==="runner");\n    const roundOver=r.mode==="infection" ? !alive.some(x=>x.role!=="infected") : r.mode==="hunt" ? (!targetAlive || !huntersAlive) : (!runnersAlive || !killersAlive);\n    if(roundOver) {
       r.phase="results"; broadcast(r); setTimeout(()=>{if(rooms.has(r.code)){r.phase="lobby";r.players.forEach(x=>{x.role="runner";x.alive=true;});broadcast(r);}},7000);
     } else broadcast(r);
   });
